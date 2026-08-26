@@ -29,7 +29,7 @@ func NewMemoryRepository() *MemoryRepository {
 	}
 }
 
-func (r *MemoryRepository) CreateUser(ctx context.Context) (*models.User, error) {
+func (r *MemoryRepository) CreateUser(ctx context.Context, nickname string) (*models.User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -41,6 +41,7 @@ func (r *MemoryRepository) CreateUser(ctx context.Context) (*models.User, error)
 
 	u := &models.User{
 		ID:        id,
+		Nickname:  nickname,
 		CreatedAt: time.Now(),
 	}
 	r.users[id] = u

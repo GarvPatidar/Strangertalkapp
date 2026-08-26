@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"stranger-talk/internal/matchmaking"
+	"stranger-talk/internal/repository"
 	"stranger-talk/internal/rooms"
 )
 
@@ -18,11 +19,12 @@ type Hub struct {
 	unregister   chan *Client
 	matchmaker   matchmaking.Matchmaker
 	roomManager  *rooms.RoomManager
+	repo         repository.Repository
 	ctx          context.Context
 	cancel       context.CancelFunc
 }
 
-func NewHub(matchmaker matchmaking.Matchmaker, roomManager *rooms.RoomManager) *Hub {
+func NewHub(matchmaker matchmaking.Matchmaker, roomManager *rooms.RoomManager, repo repository.Repository) *Hub {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Hub{
 		clients:     make(map[string]*Client),
@@ -30,6 +32,7 @@ func NewHub(matchmaker matchmaking.Matchmaker, roomManager *rooms.RoomManager) *
 		unregister:  make(chan *Client),
 		matchmaker:  matchmaker,
 		roomManager: roomManager,
+		repo:        repo,
 		ctx:         ctx,
 		cancel:      cancel,
 	}
@@ -102,17 +105,23 @@ func (h *Hub) listenForMatches(client *Client) {
 				return
 			}
 
+			peerUser, err := h.repo.GetUser(h.ctx, match.PeerID)
+			peerNickname := "Stranger"
+			if err == nil {
+				peerNickname = peerUser.Nickname
+			}
+
 			// Initialize the room in our room manager
-			// To avoid duplicate Room creation, we make sure it doesn't already exist
 			h.roomManager.CreateRoom(match.RoomID, client.userID, match.PeerID)
 
 			// Notify client
 			resp, _ := json.Marshal(WSMessage{
 				Type: "match_status",
 				Payload: map[string]interface{}{
-					"status":  "matched",
-					"room_id": match.RoomID,
-					"peer_id": match.PeerID,
+					"status":        "matched",
+					"room_id":       match.RoomID,
+					"peer_id":       match.PeerID,
+					"peer_nickname": peerNickname,
 				},
 			})
 			client.Send(resp)

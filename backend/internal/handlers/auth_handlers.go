@@ -19,8 +19,18 @@ func NewAuthHandler(repo repository.Repository) *AuthHandler {
 	return &AuthHandler{repo: repo}
 }
 
+type CreateSessionRequest struct {
+	Nickname string `json:"nickname" binding:"required,min=2,max=30"`
+}
+
 func (h *AuthHandler) CreateSession(c *gin.Context) {
-	user, err := h.repo.CreateUser(c.Request.Context())
+	var req CreateSessionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nickname is required (between 2 and 30 characters)"})
+		return
+	}
+
+	user, err := h.repo.CreateUser(c.Request.Context(), req.Nickname)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create anonymous user"})
 		return

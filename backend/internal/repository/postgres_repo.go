@@ -20,7 +20,7 @@ func NewPostgresRepository(db *sql.DB) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
 
-func (r *PostgresRepository) CreateUser(ctx context.Context) (*models.User, error) {
+func (r *PostgresRepository) CreateUser(ctx context.Context, nickname string) (*models.User, error) {
 	bytes := make([]byte, 16)
 	if _, err := rand.Read(bytes); err != nil {
 		return nil, errors.New("failed to generate user ID")
@@ -29,11 +29,12 @@ func (r *PostgresRepository) CreateUser(ctx context.Context) (*models.User, erro
 
 	u := &models.User{
 		ID:        id,
+		Nickname:  nickname,
 		CreatedAt: time.Now(),
 	}
 
-	query := `INSERT INTO users (id, created_at) VALUES ($1, $2)`
-	_, err := r.db.ExecContext(ctx, query, u.ID, u.CreatedAt)
+	query := `INSERT INTO users (id, nickname, created_at) VALUES ($1, $2, $3)`
+	_, err := r.db.ExecContext(ctx, query, u.ID, u.Nickname, u.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -42,11 +43,11 @@ func (r *PostgresRepository) CreateUser(ctx context.Context) (*models.User, erro
 }
 
 func (r *PostgresRepository) GetUser(ctx context.Context, id string) (*models.User, error) {
-	query := `SELECT id, created_at FROM users WHERE id = $1`
+	query := `SELECT id, nickname, created_at FROM users WHERE id = $1`
 	row := r.db.QueryRowContext(ctx, query, id)
 
 	var u models.User
-	err := row.Scan(&u.ID, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Nickname, &u.CreatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, errors.New("user not found")

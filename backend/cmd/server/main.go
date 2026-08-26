@@ -72,7 +72,7 @@ func main() {
 	roomManager := rooms.NewRoomManager()
 
 	// 5. Initialize and start WebSocket Hub
-	hub := websocket.NewHub(matchmaker, roomManager)
+	hub := websocket.NewHub(matchmaker, roomManager, repo)
 	go hub.Run()
 
 	// 6. Set up Gin router

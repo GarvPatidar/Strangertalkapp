@@ -6,7 +6,7 @@ import (
 )
 
 type Repository interface {
-	CreateUser(ctx context.Context) (*models.User, error)
+	CreateUser(ctx context.Context, nickname string) (*models.User, error)
 	GetUser(ctx context.Context, id string) (*models.User, error)
 
 	CreateSession(ctx context.Context, session *models.Session) error

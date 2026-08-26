@@ -8,8 +8,11 @@ interface AppContextType {
   matchStatus: 'idle' | 'waiting' | 'matched';
   roomID: string | null;
   peerID: string | null;
+  userNickname: string;
+  peerNickname: string;
   messages: ChatMessage[];
   startMatching: () => void;
+  startMatchingWithName: (nickname: string) => Promise<boolean>;
   stopMatching: () => void;
   sendMessage: (text: string) => void;
   nextStranger: () => void;
@@ -34,10 +37,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [matchStatus, setMatchStatus] = useState<'idle' | 'waiting' | 'matched'>('idle');
   const [roomID, setRoomID] = useState<string | null>(null);
   const [peerID, setPeerID] = useState<string | null>(null);
+  const [userNickname, setUserNickname] = useState<string>('');
+  const [peerNickname, setPeerNickname] = useState<string>('Stranger');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<number | null>(null);
+  const shouldAutoMatchRef = useRef<boolean>(false);
   const [rtcSignalCallback, setRtcSignalCallback] = useState<((data: any) => void) | null>(null);
 
   // Sync state with URL hash/history without full reloads
@@ -60,41 +66,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Fetch session on load
+  // Check for cached nickname on load
   useEffect(() => {
-    const initSession = async () => {
-      const cached = localStorage.getItem('stranger_talk_session');
-      if (cached) {
-        try {
-          const parsed: UserSession = JSON.parse(cached);
-          if (new Date(parsed.expiresAt) > new Date()) {
-            setSession(parsed);
-            return;
-          }
-        } catch (_) {}
-      }
-
-      // Create new anonymous session
-      try {
-        const res = await fetch(`${API_BASE}/session`, { method: 'POST' });
-        if (res.ok) {
-          const data = await res.json();
-          const newSession: UserSession = {
-            token: data.token,
-            userID: data.user_id,
-            expiresAt: data.expires_at,
-          };
-          localStorage.setItem('stranger_talk_session', JSON.stringify(newSession));
-          setSession(newSession);
-        } else {
-          setPage('error');
-        }
-      } catch (err) {
-        console.error('Session error:', err);
-        setPage('error');
-      }
-    };
-    initSession();
+    const cachedNick = localStorage.getItem('stranger_talk_nickname');
+    if (cachedNick) {
+      setUserNickname(cachedNick);
+    }
   }, []);
 
   // Connect WebSocket once session is loaded
@@ -114,10 +91,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           clearTimeout(reconnectTimeoutRef.current);
           reconnectTimeoutRef.current = null;
         }
+
+        // Auto trigger queue search if requested
+        if (shouldAutoMatchRef.current) {
+          shouldAutoMatchRef.current = false;
+          ws.send(JSON.stringify({ type: 'join_queue' }));
+        }
       };
 
       ws.onmessage = (event) => {
-        // Handle newline separated frames (Go writePump packs messages with newlines)
         const rawText = event.data;
         const lines = rawText.split('\n');
         for (const line of lines) {
@@ -134,7 +116,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ws.onclose = () => {
         setWsStatus('disconnected');
         wsRef.current = null;
-        // Reconnect if session is active
         reconnectTimeoutRef.current = window.setTimeout(() => {
           connectWS();
         }, 3000);
@@ -165,11 +146,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         break;
 
       case 'match_status': {
-        const { status, room_id, peer_id } = msg.payload;
+        const { status, room_id, peer_id, peer_nickname } = msg.payload;
         setMatchStatus(status);
         if (status === 'matched') {
           setRoomID(room_id);
           setPeerID(peer_id);
+          setPeerNickname(peer_nickname || 'Stranger');
           setMessages([]);
           setPage('chat');
         } else if (status === 'waiting') {
@@ -191,11 +173,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       case 'stranger_left': {
-        // Inject a system notification in messages
         setMessages((prev) => [
           ...prev,
           {
-            text: 'Stranger has left the chat.',
+            text: `${peerNickname} has left the chat.`,
             sender_id: 'system',
             timestamp: new Date().toISOString(),
           },
@@ -222,6 +203,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const startMatchingWithName = async (nickname: string): Promise<boolean> => {
+    try {
+      setUserNickname(nickname);
+      localStorage.setItem('stranger_talk_nickname', nickname);
+
+      // Create new session with nickname payload
+      const res = await fetch(`${API_BASE}/session`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ nickname }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const newSession: UserSession = {
+          token: data.token,
+          userID: data.user_id,
+          expiresAt: data.expires_at,
+        };
+        localStorage.setItem('stranger_talk_session', JSON.stringify(newSession));
+        shouldAutoMatchRef.current = true;
+        setSession(newSession); // This triggers WebSocket connection
+        setPage('matching');
+        return true;
+      } else {
+        setPage('error');
+        return false;
+      }
+    } catch (err) {
+      console.error('Session error:', err);
+      setPage('error');
+      return false;
+    }
+  };
+
   const stopMatching = () => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'leave_queue' }));
@@ -231,7 +249,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const sendMessage = (text: string) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'send_message', payload: { text } }));
-      // Also add to local message list immediately
       setMessages((prev) => [
         ...prev,
         {
@@ -286,7 +303,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({ blocked_id: peerID }),
       });
       if (res.ok) {
-        // Terminate chat locally since we blocked
         setMessages([]);
         setMatchStatus('idle');
         setPage('landing');
@@ -307,8 +323,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         matchStatus,
         roomID,
         peerID,
+        userNickname,
+        peerNickname,
         messages,
         startMatching,
+        startMatchingWithName,
         stopMatching,
         sendMessage,
         nextStranger,

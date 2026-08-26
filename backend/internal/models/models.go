@@ -4,6 +4,7 @@ import "time"
 
 type User struct {
 	ID        string    `json:"id" db:"id"`
+	Nickname  string    `json:"nickname" db:"nickname"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
 }
 

@@ -12,6 +12,8 @@ export const ChatPage: React.FC = () => {
     blockStranger,
     session,
     matchStatus,
+    userNickname,
+    peerNickname,
   } = useApp();
 
   const {
@@ -97,7 +99,7 @@ export const ChatPage: React.FC = () => {
           <div className="text-sm font-bold text-white tracking-wide">
             {matchStatus === 'matched' ? (
               <span className="flex items-center gap-2">
-                Stranger paired
+                Paired with {peerNickname}
                 <span className="text-[10px] px-2 py-0.5 bg-blue-500/10 text-blue-400 rounded-md border border-blue-500/20 font-bold uppercase tracking-wider">Active</span>
               </span>
             ) : (
@@ -157,7 +159,7 @@ export const ChatPage: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute bottom-3 left-3 px-2 py-1 text-[10px] font-bold bg-black/60 backdrop-blur-md text-white rounded-lg border border-gray-800">
-                  Stranger
+                  {peerNickname}
                 </div>
               </div>
 
@@ -176,7 +178,7 @@ export const ChatPage: React.FC = () => {
                   </div>
                 )}
                 <div className="absolute bottom-3 left-3 px-2 py-1 text-[10px] font-bold bg-blue-600/70 backdrop-blur-md text-white rounded-lg border border-blue-500/20">
-                  You
+                  You ({userNickname})
                 </div>
               </div>
 
@@ -270,8 +272,8 @@ export const ChatPage: React.FC = () => {
                 <div className="w-12 h-12 rounded-full bg-blue-500/5 border border-blue-500/10 flex items-center justify-center text-blue-400 mb-3 animate-bounce">
                   👋
                 </div>
-                <p className="text-white text-sm font-bold mb-1">Matched Successfully</p>
-                <p className="text-gray-500 text-xs leading-relaxed">Introduce yourself! Conversation is fully private and anonymous.</p>
+                <p className="text-white text-sm font-bold mb-1">Matched with {peerNickname}</p>
+                <p className="text-gray-500 text-xs leading-relaxed">Introduce yourself to {peerNickname}! Conversation is fully private and anonymous.</p>
               </div>
             ) : (
               messages.map((msg, idx) => {
