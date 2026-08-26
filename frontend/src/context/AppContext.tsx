@@ -27,8 +27,8 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:8080/api' : '/api';
-const WS_BASE = window.location.hostname === 'localhost' ? 'ws://localhost:8080/ws' : `ws://${window.location.host}/ws`;
+const API_BASE = (import.meta.env.VITE_API_BASE as string) || (window.location.hostname === 'localhost' ? 'http://localhost:8080/api' : '/api');
+const WS_BASE = (import.meta.env.VITE_WS_BASE as string) || (window.location.hostname === 'localhost' ? 'ws://localhost:8080/ws' : `ws://${window.location.host}/ws`);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<UserSession | null>(null);
