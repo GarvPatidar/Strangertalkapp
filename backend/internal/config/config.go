@@ -15,9 +15,6 @@ type Config struct {
 	DBPassword      string
 	DBName          string
 	DBSslMode       string
-	RedisAddr       string
-	RedisPassword   string
-	MatchmakerType  string // "memory" or "redis"
 }
 
 func LoadConfig() *Config {
@@ -31,9 +28,6 @@ func LoadConfig() *Config {
 		DBPassword:      getEnv("DB_PASSWORD", "postgres"),
 		DBName:          getEnv("DB_NAME", "strangertalk"),
 		DBSslMode:       getEnv("DB_SSLMODE", "disable"),
-		RedisAddr:       getEnv("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:   getEnv("REDIS_PASSWORD", ""),
-		MatchmakerType:  getEnv("MATCHMAKER_TYPE", "memory"),
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
-	"github.com/redis/go-redis/v9"
 	"stranger-talk/internal/config"
 	"stranger-talk/internal/handlers"
 	"stranger-talk/internal/matchmaking"
@@ -66,32 +65,8 @@ func main() {
 		repo = repository.NewMemoryRepository()
 	}
 
-	// 3. Initialize matchmaking service (Redis with fallback to Memory)
-	var matchmaker matchmaking.Matchmaker
-	var rdb *redis.Client
-
-	if cfg.MatchmakerType == "redis" {
-		rdb = redis.NewClient(&redis.Options{
-			Addr:     cfg.RedisAddr,
-			Password: cfg.RedisPassword,
-			DB:       0,
-		})
-
-		pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		_, rerr := rdb.Ping(pingCtx).Result()
-		cancel()
-
-		if rerr == nil {
-			log.Println("Connected to Redis successfully. Using Redis matchmaking.")
-			matchmaker = matchmaking.NewRedisMatchmaker(rdb, repo)
-		} else {
-			log.Printf("Redis not available (%v). Falling back to In-Memory matchmaking.", rerr)
-			matchmaker = matchmaking.NewMemoryMatchmaker(repo)
-		}
-	} else {
-		log.Println("Matchmaker type configured to in-memory. Using In-Memory matchmaking.")
-		matchmaker = matchmaking.NewMemoryMatchmaker(repo)
-	}
+	// 3. Initialize matchmaking service
+	var matchmaker matchmaking.Matchmaker = matchmaking.NewMemoryMatchmaker(repo)
 
 	// 4. Initialize room manager
 	roomManager := rooms.NewRoomManager()
@@ -177,10 +152,6 @@ func main() {
 	if db != nil {
 		log.Println("Closing PostgreSQL connection...")
 		db.Close()
-	}
-	if rdb != nil {
-		log.Println("Closing Redis connection...")
-		rdb.Close()
 	}
 
 	log.Println("Server exiting")
